@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>行政处罚裁量计算器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Microsoft Yahei", sans-serif;
+        }
+        body {
+            background-color: #f5f5f5;
+            padding: 20px;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 20px;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: #555;
+            font-weight: 500;
+        }
+        select, input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: #07c160;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        button:hover {
+            background-color: #06b058;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border: 1px solid #eee;
+            border-radius: 5px;
+            display: none;
+        }
+        .result h2 {
+            font-size: 18px;
+            margin-bottom: 10px;
+            color: #333;
+        }
+        .table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+        .table th, .table td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: center;
+            font-size: 14px;
+        }
+        .table th {
+            background-color: #f8f8f8;
+            color: #333;
+        }
+        .highlight {
+            color: #e64340;
+            font-weight: bold;
+        }
+        .copy-btn {
+            background-color: #1677ff;
+            margin-top: 10px;
+        }
+        .copy-btn:hover {
+            background-color: #0e66d9;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>行政处罚裁量计算器</h1>
+        
+        <div class="form-group">
+            <label for="punishType">处罚类型</label>
+            <select id="punishType">
+                <option value="hasLimit">有法定下限</option>
+                <option value="noLimit">无法定下限</option>
+            </select>
+        </div>
+
+        <div class="form-group" id="lowerLimitGroup">
+            <label for="lowerLimit">法定下限（元）</label>
+            <input type="number" id="lowerLimit" placeholder="请输入法定下限金额" min="0">
+        </div>
+
+        <div class="form-group">
+            <label for="upperLimit">法定上限（元）</label>
+            <input type="number" id="upperLimit" placeholder="请输入法定上限金额" min="0">
+        </div>
+
+        <button onclick="calculate()">计算裁量区间</button>
+
+        <div class="result" id="result">
+            <h2>裁量区间计算结果</h2>
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>裁量类型</th>
+                        <th>下限（元）</th>
+                        <th>上限（元）</th>
+                        <th>说明</th>
+                    </tr>
+                </thead>
+                <tbody id="resultTable">
+                    <!-- 结果会动态生成 -->
+                </tbody>
+            </table>
+            <button class="copy-btn" onclick="copyResult()">复制结果</button>
+        </div>
+    </div>
+
+    <script>
+        // 隐藏/显示法定下限输入框（无下限类型时隐藏）
+        document.getElementById('punishType').addEventListener('change', function() {
+            const lowerLimitGroup = document.getElementById('lowerLimitGroup');
+            if (this.value === 'noLimit') {
+                lowerLimitGroup.style.display = 'none';
+                document.getElementById('lowerLimit').value = 0; // 无下限默认设为0
+            } else {
+                lowerLimitGroup.style.display = 'block';
+            }
+        });
+
+        // 核心计算逻辑
+        function calculate() {
+            // 获取输入值
+            const punishType = document.getElementById('punishType').value;
+            let lowerLimit = parseInt(document.getElementById('lowerLimit').value) || 0;
+            const upperLimit = parseInt(document.getElementById('upperLimit').value) || 0;
+
+            // 验证输入
+            if (upperLimit <= 0) {
+                alert('请输入有效的法定上限金额（大于0）');
+                return;
+            }
+            if (punishType === 'hasLimit' && lowerLimit < 0) {
+                alert('请输入有效的法定下限金额（大于等于0）');
+                return;
+            }
+            if (punishType === 'hasLimit' && lowerLimit >= upperLimit) {
+                alert('法定下限必须小于法定上限');
+                return;
+            }
+
+            let resultData = [];
+            // 有下限的计算逻辑
+            if (punishType === 'hasLimit') {
+                const range = upperLimit - lowerLimit;
+                const lightLower = lowerLimit;
+                const lightUpper = lowerLimit + range * 0.3; // 从轻上限：下限+30%区间
+                const normalLower = lightUpper;
+                const normalUpper = lowerLimit + range * 0.7; // 一般上限：下限+70%区间
+                const heavyLower = normalUpper;
+                const heavyUpper = upperLimit;
+
+                resultData = [
+                    { type: '减轻', lower: 0, upper: lowerLimit, desc: '上限不含本数' },
+                    { type: '从轻', lower: lightLower, upper: Math.round(lightUpper), desc: '上限不含本数' },
+                    { type: '一般', lower: Math.round(normalLower), upper: Math.round(normalUpper), desc: '上限不含本数' },
+                    { type: '从重', lower: Math.round(heavyLower), upper: heavyUpper, desc: '上限含本数' }
+                ];
+            } 
+            // 无下限的计算逻辑
+            else {
+                const lightUpper = upperLimit * 0.3; // 从轻上限：30%上限
+                const normalLower = lightUpper;
+                const normalUpper = upperLimit * 0.7; // 一般上限：70%上限
+                const heavyLower = normalUpper;
+                const heavyUpper = upperLimit;
+
+                resultData = [
+                    { type: '减轻', lower: '—', upper: '—', desc: '无单独区间' },
+                    { type: '从轻', lower: 0, upper: Math.round(lightUpper), desc: '上限不含本数' },
+                    { type: '一般', lower: Math.round(normalLower), upper: Math.round(normalUpper), desc: '上限不含本数' },
+                    { type: '从重', lower: Math.round(heavyLower), upper: heavyUpper, desc: '上限含本数' }
+                ];
+            }
+
+            // 渲染结果表格
+            renderResult(resultData);
+            // 显示结果区域
+            document.getElementById('result').style.display = 'block';
+        }
+
+        // 渲染结果表格
+        function renderResult(data) {
+            const tbody = document.getElementById('resultTable');
+            tbody.innerHTML = '';
+            data.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${item.type}</td>
+                    <td class="highlight">${item.lower}</td>
+                    <td class="highlight">${item.upper}</td>
+                    <td>${item.desc}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // 复制结果
+        function copyResult() {
+            const table = document.getElementById('resultTable');
+            let text = '裁量类型\t下限（元）\t上限（元）\t说明\n';
+            Array.from(table.rows).forEach(row => {
+                const cells = row.cells;
+                text += `${cells[0].innerText}\t${cells[1].innerText}\t${cells[2].innerText}\t${cells[3].innerText}\n`;
+            });
+            navigator.clipboard.writeText(text).then(() => {
+                alert('结果已复制到剪贴板！');
+            }).catch(() => {
+                alert('复制失败，请手动复制');
+            });
+        }
+    </script>
+</body>
+</html>
